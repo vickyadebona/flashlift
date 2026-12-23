@@ -9,3 +9,7 @@ An iPhone app that finds photos taken on a Kodak PIXPRO FZ55, brightens the whol
 - **Tests** (with only the command-line tools installed): `swift test -Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing`
 
 `samples/` and `out/` are ignored by git, so personal photos never get committed.
+
+## License
+
+[MIT](LICENSE)
