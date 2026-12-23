@@ -6,7 +6,7 @@ let package = Package(
     name: "flashlift",
     platforms: [.macOS(.v14)],
     targets: [
-        .executableTarget(name: "flashlift", path: ".", exclude: ["App/Library", "App/Views", "App/FlashLiftApp.swift", "App/Assets.xcassets", "Design", "Tests", "samples", "FlashLift.xcodeproj", "README.md"], sources: ["App/Engine", "Tools"]),
+        .executableTarget(name: "flashlift", path: ".", exclude: ["App/Library", "App/Views", "App/FlashLiftApp.swift", "App/Assets.xcassets", "Design", "Tests", "samples", "FlashLift.xcodeproj", "Info.plist", "README.md"], sources: ["App/Engine", "Tools"]),
         .testTarget(name: "FlashLiftTests", dependencies: ["flashlift"], path: "Tests"),
     ]
 )

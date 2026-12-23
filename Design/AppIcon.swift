@@ -1,3 +1,4 @@
+// Keep the shapes and colors in step with App/Views/OpeningView.swift.
 // Draws the app icon: swift Design/AppIcon.swift App/Assets.xcassets/AppIcon.appiconset/AppIcon.png
 import CoreGraphics
 import Foundation
