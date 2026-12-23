@@ -15,8 +15,11 @@ struct BatchView: View {
             content
                 .navigationTitle("Kodak photos")
                 .toolbar {
-                    if model.selectedCount > 0 {
-                        Button("Deselect all") { model.setSelected(false, for: Set(model.items.map(\.id))) }.disabled(isSaving)
+                    if !model.items.isEmpty {
+                        Button(model.allSelected ? "Deselect all" : "Select all") {
+                            model.setSelected(!model.allSelected, for: Set(model.items.map(\.id)))
+                        }
+                        .disabled(isSaving)
                     }
                 }
                 .safeAreaInset(edge: .bottom) { bottomBar }

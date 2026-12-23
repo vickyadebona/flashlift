@@ -64,6 +64,8 @@ final class LibraryModel {
     private let scanSize = 1000
 
     var selectedCount: Int { items.filter(\.selected).count }
+    /// Photos that couldn't be read can't be selected, so they don't count against this.
+    var allSelected: Bool { selectedCount > 0 && items.allSatisfy { $0.selected || $0.failed } }
 
     struct Day: Identifiable {
         let id: Date
