@@ -45,29 +45,41 @@ struct BatchView: View {
                 Button("Open Settings") { openURL(URL(string: UIApplication.openSettingsURLString)!) }
                 #endif
             }
-        } else if model.items.isEmpty, model.phase == .ready {
-            ContentUnavailableView {
-                Label("No new Kodak photos", systemImage: "camera")
-            } description: {
-                Text("Import photos from your SD card in the Photos app, then come back here.")
-            } actions: { footer }
         } else {
+            // One scroll view for both cases, so pulling down works even when there's nothing to show.
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 3)], spacing: 3) {
-                    ForEach(model.days) { day in
-                        Section {
-                            ForEach(day.items) { item in
-                                PhotoCell(item: item, open: { opened = Opened(id: item.id) }, toggle: { model.toggle(item.id) })
-                                    .task { await model.showPreview(item.id) }
-                                    .onDisappear { model.dropPreview(item.id) }
-                            }
-                        } header: { dayHeader(day) }
-                    }
+                if model.items.isEmpty, model.phase == .ready {
+                    ContentUnavailableView {
+                        Label("No new Kodak photos", systemImage: "camera")
+                    } description: {
+                        Text("Import photos from your SD card in the Photos app, then come back here.")
+                    } actions: { footer }
+                        .containerRelativeFrame(.vertical)
+                } else {
+                    photoGrid
+                    footer.padding()
                 }
-                .disabled(isSaving)
-                footer.padding()
+            }
+            .refreshable {
+                // iOS can cancel a pull partway through. A separate task lets the check finish anyway.
+                await Task { await model.refresh() }.value
             }
         }
+    }
+
+    private var photoGrid: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 3)], spacing: 3) {
+            ForEach(model.days) { day in
+                Section {
+                    ForEach(day.items) { item in
+                        PhotoCell(item: item, open: { opened = Opened(id: item.id) }, toggle: { model.toggle(item.id) })
+                            .task { await model.showPreview(item.id) }
+                            .onDisappear { model.dropPreview(item.id) }
+                    }
+                } header: { dayHeader(day) }
+            }
+        }
+        .disabled(isSaving)
     }
 
     private func dayHeader(_ day: LibraryModel.Day) -> some View {
