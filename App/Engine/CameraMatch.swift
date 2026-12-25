@@ -7,8 +7,13 @@ enum CameraMatch {
         let source = CGImageSourceCreateIncremental(nil)
         CGImageSourceUpdateData(source, data as CFData, complete)
         guard let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else { return complete ? false : nil }
+        return isKodak(info) ?? (complete ? false : nil)
+    }
+
+    /// nil if the details don't name a camera.
+    static func isKodak(_ info: [CFString: Any]) -> Bool? {
         let tiff = info[kCGImagePropertyTIFFDictionary] as? [CFString: Any]
-        guard let make = tiff?[kCGImagePropertyTIFFMake] as? String else { return complete ? false : nil }
+        guard let make = tiff?[kCGImagePropertyTIFFMake] as? String else { return nil }
         let camera = (make + " " + (tiff?[kCGImagePropertyTIFFModel] as? String ?? "")).lowercased()
         // Kodak PIXPRO cameras are made by JK Imaging.
         return ["kodak", "pixpro", "jk imaging", "fz55"].contains { camera.contains($0) }

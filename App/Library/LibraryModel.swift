@@ -106,6 +106,16 @@ final class LibraryModel {
         await lookFurther()
     }
 
+    /// Shows photos just added from a card, already selected.
+    func showAdded(_ ids: [String]) async {
+        for id in ids { known[id] = true }
+        UserDefaults.standard.set(known, forKey: "isKodak")
+        // A check that's already running may have started before these were added.
+        while refreshing || phase == .scanning { try? await Task.sleep(for: .milliseconds(100)) }
+        await refresh()
+        setSelected(true, for: Set(ids))
+    }
+
     /// Checks the next stretch of the library, most recently added first.
     func lookFurther() async {
         guard let library, phase != .scanning else { return }

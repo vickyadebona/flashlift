@@ -6,6 +6,7 @@ struct BatchView: View {
     @Environment(\.openURL) private var openURL
     @State private var opened: Opened?
     @State private var confirmingLargeSave = false
+    @State private var showingCard = false
     private struct Opened: Identifiable { let id: String }
 
     private var isSaving: Bool { if case .saving = model.phase { true } else { false } }
@@ -15,11 +16,19 @@ struct BatchView: View {
             content
                 .navigationTitle("Kodak photos")
                 .toolbar {
-                    if !model.items.isEmpty {
-                        Button(model.allSelected ? "Deselect all" : "Select all") {
-                            model.setSelected(!model.allSelected, for: Set(model.items.map(\.id)))
+                    if model.phase != .noAccess {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button { showingCard = true } label: { Label("SD card", systemImage: "sdcard") }
+                                .disabled(isSaving)
                         }
-                        .disabled(isSaving)
+                    }
+                    if !model.items.isEmpty {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button(model.allSelected ? "Deselect all" : "Select all") {
+                                model.setSelected(!model.allSelected, for: Set(model.items.map(\.id)))
+                            }
+                            .disabled(isSaving)
+                        }
                     }
                 }
                 .safeAreaInset(edge: .bottom) { bottomBar }
@@ -28,6 +37,7 @@ struct BatchView: View {
             // Coming back from Photos with a new import should show it right away.
             if now == .active, !isSaving, opened == nil { Task { await model.refresh() } }
         }
+        .sheet(isPresented: $showingCard) { CardView { ids in Task { await model.showAdded(ids) } } }
         .sheet(item: $opened) { PhotoDetailView(model: model, id: $0.id) }
         .alert(model.message ?? "", isPresented: Binding(get: { model.message != nil }, set: { if !$0 { model.message = nil } })) {
             Button("OK") {}
@@ -52,8 +62,11 @@ struct BatchView: View {
                     ContentUnavailableView {
                         Label("No new Kodak photos", systemImage: "camera")
                     } description: {
-                        Text("Import photos from your SD card in the Photos app, then come back here.")
-                    } actions: { footer }
+                        Text("Plug in your SD card reader to add photos, or import them in the Photos app.")
+                    } actions: {
+                        Button("Add from SD card") { showingCard = true }.buttonStyle(.borderedProminent)
+                        footer
+                    }
                         .containerRelativeFrame(.vertical)
                 } else {
                     photoGrid

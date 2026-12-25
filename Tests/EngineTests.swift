@@ -136,6 +136,42 @@ import UniformTypeIdentifiers
         #expect(CameraMatch.isKodak(data as Data, complete: true) == false)
     }
 
+    @Test func cardShowsOnlyKodakPhotosNewestFirst() throws {
+        let card = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let photos = card.appendingPathComponent("DCIM/100_FZ55")
+        try FileManager.default.createDirectory(at: photos, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: card) }
+        func write(_ name: String, make: String, date: String?) throws {
+            let dest = CGImageDestinationCreateWithURL(photos.appendingPathComponent(name) as CFURL, UTType.jpeg.identifier as CFString, 1, nil)!
+            var info: [CFString: Any] = [kCGImagePropertyTIFFDictionary: [kCGImagePropertyTIFFMake: make]]
+            if let date { info[kCGImagePropertyExifDictionary] = [kCGImagePropertyExifDateTimeOriginal: date] }
+            CGImageDestinationAddImage(dest, try PhotoEngine.cgImage(CIImage(color: .gray).cropped(to: CGRect(x: 0, y: 0, width: 64, height: 48))), info as CFDictionary)
+            #expect(CGImageDestinationFinalize(dest))
+        }
+        try write("100_0001.JPG", make: "JK Imaging, Ltd.", date: "2026:12:20 21:00:00")
+        try write("100_0002.JPG", make: "JK Imaging, Ltd.", date: "2026:12:21 21:00:00")
+        try write("100_0003.JPG", make: "JK Imaging, Ltd.", date: nil)
+        try write("IMG_1.JPG", make: "Apple", date: "2026:12:22 21:00:00")
+        try write("._100_0001.JPG", make: "JK Imaging, Ltd.", date: "2026:12:20 21:00:00")
+        try Data("not a photo".utf8).write(to: photos.appendingPathComponent("100_0004.JPG"))
+        try Data("video".utf8).write(to: photos.appendingPathComponent("100_0005.MOV"))
+
+        let files = try FileManager.default.contentsOfDirectory(at: photos, includingPropertiesForKeys: nil)
+        let found = CardReader.read(files)
+        #expect(found.photos.map(\.name) == ["100_0002.JPG", "100_0001.JPG", "100_0003.JPG"])
+        #expect(found.unreadable == 1)
+        #expect(CardReader.thumbnail(found.photos[0].url, longSide: 32)?.width == 32)
+        // An unplugged card's files count as unreadable, not as missing.
+        #expect(CardReader.read([card.appendingPathComponent("unplugged.JPG")]).unreadable == 1)
+    }
+
+    @Test func sameShotNeedsANearbyDate() {
+        let date = Date(timeIntervalSince1970: 1_797_800_000)
+        #expect(CardReader.sameShot(date, date.addingTimeInterval(8 * 3600)))
+        #expect(!CardReader.sameShot(date, date.addingTimeInterval(3 * 86400)))
+        #expect(!CardReader.sameShot(date, nil))
+    }
+
     /// Many photos at once used to freeze the app.
     @Test(.timeLimit(.minutes(1))) func manyPhotosAtOnceAllFinish() async throws {
         let image = try PhotoEngine.cgImage(CIImage(color: .gray).cropped(to: CGRect(x: 0, y: 0, width: 1024, height: 768)))

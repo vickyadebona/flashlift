@@ -96,6 +96,53 @@ enum PhotoLibrary {
         return PreparedEdit(asset: asset, output: output, shareFile: shareFile)
     }
 
+    /// Which of these card photos aren't in Photos yet, going by file name and date.
+    static func notYetAdded(_ photos: [CardPhoto]) -> [CardPhoto] {
+        let dates = photos.compactMap(\.date)
+        guard let first = dates.min(), let last = dates.max() else { return photos }
+        let names = Set(photos.map { $0.name.lowercased() })
+        let options = PHFetchOptions()
+        options.predicate = NSPredicate(format: "mediaType == %d AND creationDate >= %@ AND creationDate <= %@", PHAssetMediaType.image.rawValue,
+                                        first.addingTimeInterval(-26 * 3600) as NSDate, last.addingTimeInterval(26 * 3600) as NSDate)
+        var added: [String: [Date]] = [:]
+        PHAsset.fetchAssets(with: options).enumerateObjects { asset, _, _ in
+            guard let date = asset.creationDate, dates.contains(where: { CardReader.sameShot($0, date) }) else { return }
+            for resource in PHAssetResource.assetResources(for: asset) where resource.type == .photo {
+                let name = resource.originalFilename.lowercased()
+                if names.contains(name) { added[name, default: []].append(date) }
+            }
+        }
+        return photos.filter { photo in !(added[photo.name.lowercased()] ?? []).contains { CardReader.sameShot($0, photo.date) } }
+    }
+
+    /// Adds exact copies of card photos to Photos and returns their new IDs. The card is only read.
+    static func add(_ photos: [CardPhoto]) async throws -> [String] {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("card-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        // Copied to the phone first, because Photos can't open files on the card itself.
+        var copies: [(url: URL, name: String)] = []
+        for (n, photo) in photos.enumerated() {
+            let copy = folder.appendingPathComponent("\(n).jpg")
+            try CardReader.withAccess(to: photo.url) { try FileManager.default.copyItem(at: photo.url, to: copy) }
+            copies.append((copy, photo.name))
+        }
+        let ids = NewIDs()
+        try await PHPhotoLibrary.shared().performChanges {
+            for copy in copies {
+                let request = PHAssetCreationRequest.forAsset()
+                let options = PHAssetResourceCreationOptions()
+                options.originalFilename = copy.name
+                options.shouldMoveFile = true
+                request.addResource(with: .photo, fileURL: copy.url, options: options)
+                if let id = request.placeholderForCreatedAsset?.localIdentifier { ids.all.append(id) }
+            }
+        }
+        return ids.all
+    }
+
+    private final class NewIDs: @unchecked Sendable { var all: [String] = [] }
+
     /// One change request for the whole batch, so iOS asks for permission once. The
     /// originals stay in Photos: open a photo there and choose Edit > Revert.
     static func commit(_ edits: [PreparedEdit]) async throws {
